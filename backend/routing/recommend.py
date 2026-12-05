@@ -99,6 +99,8 @@ def _deciding_criterion(a: RouteSummary, b: RouteSummary) -> str | None:
 
 
 def _mi(x: float) -> str:
+    if x <= 0:
+        return "none"
     return f"{x:.0f} mi" if x >= 1 else f"{x:.1f} mi"
 
 
@@ -115,11 +117,11 @@ def _compare_sentence(best: RouteSummary, other: RouteSummary) -> str:
             + (f" against {_mi(best.no_travel_miles)} on {best.label}." if best.has_no_travel else f"; {best.label} has none.")
         )
     if why == "severe":
-        return f"{other.label} has {_mi(other.severe_miles)} of Severe weather, {best.label} has {_mi(best.severe_miles)}."
+        return f"{other.label} has {_mi(other.severe_miles)} of Severe weather; {best.label} has {_mi(best.severe_miles)}."
     if why == "high":
         return (
-            f"Both avoid Severe weather equally, but {other.label} has {_mi(other.high_miles)} of High risk "
-            f"against {_mi(best.high_miles)} on {best.label}."
+            f"Severe mileage ties with {other.label}, but {other.label} has {_mi(other.high_miles)} of High risk "
+            f"and {best.label} has {_mi(best.high_miles)}."
         )
     if why == "avg":
         return (
