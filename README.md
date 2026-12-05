@@ -2,14 +2,14 @@
 
 Take-home for Spotter (Full Stack Developer). Enter an origin, a destination, a departure time and a load weight. The app finds up to three driving routes, checks the forecast at each checkpoint for the hour the truck will actually be there, scores the risk, and recommends a route with a plain-language reason.
 
-**Live:** https://spotter-weather-routing.onrender.com
+**Live:** https://spotter-weather-routing-0l8c.onrender.com
 (free Render instance: the first request after a quiet spell can take ~50 s while it wakes up)
 
 Quick links once it is up:
 
-- [Dallas, TX to Denver, CO](https://spotter-weather-routing.onrender.com/?o=Dallas%2C+TX&d=Denver%2C+CO&w=36000&n=25)
-- [Chicago, IL to Minneapolis, MN](https://spotter-weather-routing.onrender.com/?o=Chicago%2C+IL&d=Minneapolis%2C+MN&w=36000&n=10)
-- [Storm demo, Kansas City to Denver, 42,000 lb](https://spotter-weather-routing.onrender.com/?o=Kansas+City%2C+MO&d=Denver%2C+CO&w=42000&n=25&s=storm)
+- [Dallas, TX to Denver, CO](https://spotter-weather-routing-0l8c.onrender.com/?o=Dallas%2C+TX&d=Denver%2C+CO&w=36000&n=25)
+- [Chicago, IL to Minneapolis, MN](https://spotter-weather-routing-0l8c.onrender.com/?o=Chicago%2C+IL&d=Minneapolis%2C+MN&w=36000&n=10)
+- [Storm demo, Kansas City to Denver, 42,000 lb](https://spotter-weather-routing-0l8c.onrender.com/?o=Kansas+City%2C+MO&d=Denver%2C+CO&w=42000&n=25&s=storm)
 
 ## What it does
 
