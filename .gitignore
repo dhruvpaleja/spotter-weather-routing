@@ -9,3 +9,4 @@ backend/staticfiles/
 .env
 .DS_Store
 .claude/
+*.tsbuildinfo

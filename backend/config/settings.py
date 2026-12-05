@@ -64,6 +64,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # The built React app is served from the site root by WhiteNoise.
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.exists() else None
 WHITENOISE_MAX_AGE = 3600
+# Vite fingerprints everything under /assets/, so those can be cached forever.
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
