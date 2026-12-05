@@ -12,7 +12,9 @@ which is what the snow thresholds mean.
 
 from __future__ import annotations
 
+import logging
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -20,7 +22,9 @@ from datetime import datetime, timezone
 from django.conf import settings
 from django.core.cache import cache
 
-from .http import UpstreamError, get_json
+from .http import RateLimited, UpstreamError, get_json
+
+log = logging.getLogger(__name__)
 
 GRID = 0.1
 BATCH = 80
@@ -35,6 +39,7 @@ class Series:
     gust: list[float | None]
     rain: list[float | None]  # rain + showers, in/hr
     snow: list[float | None]  # in/hr
+    source: str = "Open-Meteo"
 
     @property
     def end(self) -> int:
@@ -87,6 +92,84 @@ def _fetch_batch(points: list[tuple[float, float]]) -> list[Series]:
     return [_parse(i) for i in items]
 
 
+# ---------------------------------------------------------------------------
+# Fallback: MET Norway locationforecast. Open-Meteo's free tier limits calls per
+# IP, and shared cloud IPs (like a free Render instance) can hit that limit
+# because of other tenants. When Open-Meteo answers 429 we switch to MET Norway
+# for a few minutes. MET has no separate snow field and no gusts in the compact
+# product, so snow is derived from precipitation when the air is at or below
+# 0.5 C (10:1 snow ratio) and gust is reported as the sustained wind. Gusts are
+# not scored, so risk levels are unaffected by that.
+# ---------------------------------------------------------------------------
+MS_TO_MPH = 2.23694
+MM_TO_IN = 1 / 25.4
+SNOW_RATIO = 10.0
+SNOW_MAX_C = 0.5
+FALLBACK_SECONDS = 600
+_open_meteo_blocked_until = 0.0
+
+
+def _met_point(p: tuple[float, float]) -> Series:
+    data = get_json(settings.MET_NO_URL, {"lat": f"{p[0]:.2f}", "lon": f"{p[1]:.2f}"}, timeout=20)
+    try:
+        steps = data["properties"]["timeseries"]
+    except (TypeError, KeyError) as exc:
+        raise UpstreamError("MET Norway returned an unexpected response") from exc
+    pts = []  # (unix, wind_mph, temp_c, precip_mm_per_hr over [t, t+span), span_h)
+    for st in steps:
+        t = int(datetime.fromisoformat(st["time"].replace("Z", "+00:00")).timestamp())
+        d = st["data"]
+        inst = d["instant"]["details"]
+        if "next_1_hours" in d:
+            mm, span = d["next_1_hours"]["details"].get("precipitation_amount", 0.0), 1
+        elif "next_6_hours" in d:
+            mm, span = d["next_6_hours"]["details"].get("precipitation_amount", 0.0) / 6, 6
+        else:
+            mm, span = 0.0, 1
+        pts.append((t, inst.get("wind_speed", 0.0) * MS_TO_MPH, inst.get("air_temperature", 5.0), mm, span))
+    if not pts:
+        raise UpstreamError("MET Norway returned no forecast steps")
+    start = pts[0][0] - pts[0][0] % 3600
+    n = (pts[-1][0] - start) // 3600 + 1
+    wind: list[float | None] = [None] * n
+    rain: list[float | None] = [0.0] * (n + 1)
+    snow: list[float | None] = [0.0] * (n + 1)
+    for (t0, w0, c0, mm, span), nxt in zip(pts, pts[1:] + [None]):
+        i0 = (t0 - start) // 3600
+        t1, w1 = (nxt[0], nxt[1]) if nxt else (t0, w0)
+        steps_h = max(1, (t1 - t0) // 3600)
+        for k in range(steps_h):
+            if i0 + k < n:
+                wind[i0 + k] = w0 + (w1 - w0) * k / steps_h
+        # Open-Meteo convention: the value at hour H is the total for H-1..H
+        for k in range(span):
+            j = i0 + k + 1
+            if j <= n:
+                inch = mm * MM_TO_IN
+                if c0 <= SNOW_MAX_C:
+                    snow[j] = inch * SNOW_RATIO
+                else:
+                    rain[j] = inch
+    wind[-1] = pts[-1][1]
+    return Series(start, wind, list(wind), rain, snow, source="MET Norway")
+
+
+def _met_batch(points: list[tuple[float, float]]) -> list[Series]:
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(_met_point, points))
+
+
+def _fetch_with_fallback(points: list[tuple[float, float]]) -> list[Series]:
+    global _open_meteo_blocked_until
+    if time.time() >= _open_meteo_blocked_until:
+        try:
+            return _fetch_batch(points)
+        except RateLimited:
+            _open_meteo_blocked_until = time.time() + FALLBACK_SECONDS
+            log.warning("Open-Meteo rate limited; using MET Norway for %d s", FALLBACK_SECONDS)
+    return _met_batch(points)
+
+
 def series_for(points: list[tuple[float, float]]) -> dict[tuple[float, float], Series]:
     """Series for every (lat, lon) given, keyed by the snapped point."""
     snapped = list(dict.fromkeys(snap(*p) for p in points))
@@ -96,7 +179,7 @@ def series_for(points: list[tuple[float, float]]) -> dict[tuple[float, float], S
     if missing:
         batches = [missing[i : i + BATCH] for i in range(0, len(missing), BATCH)]
         with ThreadPoolExecutor(max_workers=4) as pool:
-            results = list(pool.map(_fetch_batch, batches))
+            results = list(pool.map(_fetch_with_fallback, batches))
         fresh = {}
         for batch, series_list in zip(batches, results):
             for p, s in zip(batch, series_list):
@@ -104,6 +187,12 @@ def series_for(points: list[tuple[float, float]]) -> dict[tuple[float, float], S
                 fresh[_key(p)] = s
         cache.set_many(fresh, settings.WEATHER_CACHE_SECONDS)
     return out
+
+
+def source_label(series: dict[tuple[float, float], Series]) -> str:
+    """Which provider(s) supplied these series, e.g. "Open-Meteo" or "MET Norway"."""
+    names = sorted({s.source for s in series.values()})
+    return " + ".join(names) if names else "Open-Meteo"
 
 
 def _val(arr: list[float | None], i: int) -> float | None:

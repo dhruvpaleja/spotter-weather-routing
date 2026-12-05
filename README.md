@@ -166,11 +166,12 @@ cd frontend && npm run build
 cd backend && ../.venv/bin/python -m pytest
 ```
 
-109 tests:
+111 tests:
 
 - `test_risk.py`: every threshold edge for wind, rain and snow, each load rule including the exact 30,000 and 40,000 lb edges, worst-of-three, reason text, and the heatmap index staying consistent with the discrete levels
 - `test_recommend.py`: each tie-break in order, No Travel beating any amount of Severe, float-noise ties, warnings
 - `test_geo_timing.py`: sampling, mile coverage, interpolation, overlap, truck speed cap, HOS breaks
+- `test_weather_fallback.py`: MET Norway parsing (hourly and 6-hourly steps, snow from temperature, the H-1..H precipitation convention) and the switch on a 429
 - `test_api.py`: end-to-end through Django with OSRM, Photon and Open-Meteo faked. A wind band on the direct route forces the planner to pick a synthesised detour. Also covers validation, the heatmap shape and the storm scenario
 
 Frontend type-checks with `npm run typecheck` (strict TypeScript).
@@ -182,6 +183,7 @@ Frontend type-checks with `npm run typecheck` (strict TypeScript).
 ## Trade-offs and next steps
 
 - **Public demo servers.** OSRM's public server and Open-Meteo's free tier are rate-limited and not for production. Batching, a 0.1° snap and caching keep a plan to roughly 2 to 5 OSRM calls and 2 to 6 Open-Meteo calls. A real deployment would run its own OSRM (or a truck-aware router with height, weight and hazmat restrictions) and a paid forecast feed.
+- **Forecast fallback.** Open-Meteo's free tier limits calls per IP, and a free Render instance shares its IP with other apps, so it can get a 429 that has nothing to do with this app's own traffic. When that happens the backend switches to MET Norway's locationforecast for 10 minutes and the UI shows a "Forecast: MET Norway" badge. MET has no separate snowfall field, so snow is derived from precipitation when the air is at or below 0.5 °C (10:1 ratio), and gusts fall back to sustained wind (gusts are not scored).
 - **Car profile, not truck.** OSRM's car profile does not know truck restrictions. The 65 mph cap covers speed only.
 - **Synthesised alternatives** can be less natural than a router's own alternatives. The spur trim and overlap filter catch the worst cases.
 - **In-memory cache** is per process, which is why gunicorn runs one worker with threads. Redis would allow more workers.
@@ -193,4 +195,4 @@ Frontend type-checks with `npm run typecheck` (strict TypeScript).
 
 AI coding tools were used while building this. Dhruv owned the design decisions: the rule boundaries, the recommendation order, synthesising detours when OSRM falls short, loading the 48 h grid once and blending hours on a canvas, the demo storm, and the optional HOS model.
 
-Map data © OpenStreetMap contributors. Basemap by OpenFreeMap. Routing by OSRM. Forecasts by Open-Meteo (CC BY 4.0). Geocoding by Photon (komoot).
+Map data © OpenStreetMap contributors. Basemap by OpenFreeMap. Routing by OSRM. Forecasts by Open-Meteo (CC BY 4.0), with MET Norway (CC BY 4.0) as the fallback. Geocoding by Photon (komoot).

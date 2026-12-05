@@ -70,10 +70,11 @@ WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Upstream services (all free, no API key).
-USER_AGENT = "weather-routing-demo/1.0"
+USER_AGENT = "spotter-weather-routing/1.0 (+https://github.com/dhruvpaleja/spotter-weather-routing)"
 OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org")
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
+MET_NO_URL = os.environ.get("MET_NO_URL", "https://api.met.no/weatherapi/locationforecast/2.0/compact")
 WEATHER_CACHE_SECONDS = int(os.environ.get("WEATHER_CACHE_SECONDS", "1800"))
 
 LOGGING = {

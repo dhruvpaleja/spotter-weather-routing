@@ -95,6 +95,7 @@ def build(
         **g,
         "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "hours": hours,
+        "weather_source": weather.source_label(series),
         "load_lb": load_lb,
         "layers": layers,
         "values": values,

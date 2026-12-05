@@ -184,6 +184,7 @@ def plan(req: PlanRequest) -> dict:
         "hos": req.hos,
         "scenario": req.scenario,
         "storm": storm.as_dict() if storm else None,
+        "weather_source": weather.source_label(series),
         "routes": out_routes,
         "recommendation": {
             "route_id": rec.route_id,

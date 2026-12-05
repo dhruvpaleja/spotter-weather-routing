@@ -57,6 +57,7 @@ export interface PlanResponse {
   hos: boolean;
   scenario: Scenario;
   storm: { lat: number; lon: number; peak: number } | null;
+  weather_source?: string;
   routes: RouteOption[];
   recommendation: {
     route_id: string | null;

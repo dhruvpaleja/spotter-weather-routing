@@ -125,6 +125,14 @@ export default function App() {
               <div className="rec-kicker">
                 Recommendation
                 {plan.scenario === "storm" && <span className="badge demo">Demo storm on</span>}
+                {plan.weather_source && plan.weather_source !== "Open-Meteo" && (
+                  <span
+                    className="badge"
+                    title="Open-Meteo is rate limiting this server, so forecasts come from MET Norway (snow derived from temperature)"
+                  >
+                    Forecast: {plan.weather_source}
+                  </span>
+                )}
               </div>
               <p>{rec.explanation}</p>
               {rec.warnings.map((w) => (
@@ -169,7 +177,7 @@ export default function App() {
         )}
 
         <footer className="credits">
-          Routing © OSRM / OpenStreetMap · Forecasts © Open-Meteo · Geocoding © Photon
+          Routing © OSRM / OpenStreetMap · Forecasts © Open-Meteo / MET Norway · Geocoding © Photon
           <br />
           <a href="https://github.com/dhruvpaleja/spotter-weather-routing" target="_blank" rel="noreferrer">
             Source on GitHub
